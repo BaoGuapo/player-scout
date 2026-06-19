@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trang chủ</title>
+    <style>
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.75); display: none;
+            justify-content: center; align-items: center; z-index: 1000;
+        }
+        .modal-content {
+            background: var(--panel-bg); border: 1px solid var(--gold); border-radius: 8px;
+            padding: 20px; width: 300px; box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            display: flex; flex-direction: column; gap: 15px;
+        }
+        .modal-content input {
+            width: 100%; padding: 10px; border-radius: 4px; border: 1px solid var(--border);
+            background-color: var(--bg-dark); color: var(--text-main); box-sizing: border-box; outline: none;
+            font-size: 1rem;
+        }
+        .modal-content input:focus { border-color: var(--gold); }
+        .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+        .modal-actions button { padding: 8px 15px; border-radius: 4px; font-weight: bold; cursor: pointer; border: none; transition: 0.2s;}
+        .btn-cancel { background: transparent; color: var(--text-muted); border: 1px solid var(--border) !important; }
+        .btn-cancel:hover { background: rgba(255,255,255,0.1); color: var(--text-main); }
+        .btn-save { background: var(--gold); color: var(--bg-dark); }
+        .btn-save:hover { background: var(--gold-hover); }
+        :root {
+            --bg-dark: #0a1128;
+            --panel-bg: #1c2541;
+            --border: #3a506b;
+            --gold: #f5b700;
+            --gold-hover: #ffc824;
+            --text-main: #e0e1dd;
+            --text-muted: #8d99ae;
+            --pitch-green: #1f4e3d;
+            --pitch-lines: rgba(255, 255, 255, 0.4);
+            --danger: #ef233c;
+        }
+
+        body {
+            margin: 0; padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            display: flex; height: 100vh; overflow: hidden;
+        }
+        .column { padding: 20px; box-sizing: border-box; overflow-y: auto; }
+
+        /* Cột: 25% - 50% - 25% */
+        .col-left { width: 25%; background-color: var(--panel-bg); border-right: 1px solid var(--border); }
+        .col-center { width: 50%; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 30px; }
+        .col-right { width: 25%; background-color: var(--panel-bg); border-left: 1px solid var(--border); display: flex; flex-direction: column; }
+
+        h2, h3 { color: var(--gold); margin-top: 0; border-bottom: 1px solid var(--border); padding-bottom: 8px; font-size: 1.2rem; }
+
+        /* Form Inputs */
+        .form-group { margin-bottom: 12px; }
+        .form-group label { display: block; margin-bottom: 4px; font-size: 0.85em; color: var(--text-muted); font-weight: 600;}
+        .form-group select, .form-group input {
+            width: 100%; padding: 8px; border-radius: 4px; border: 1px solid var(--border);
+            background-color: var(--bg-dark); color: var(--text-main); box-sizing: border-box; outline: none;
+        }
+        .form-group select:focus, .form-group input:focus { border-color: var(--gold); }
+        .row-group { display: flex; gap: 10px; }
+
+        button.btn-primary {
+            width: 100%; padding: 10px; background-color: var(--gold); color: var(--bg-dark);
+            border: none; border-radius: 4px; font-weight: bold; cursor: pointer; transition: 0.2s;
+        }
+        button.btn-primary:hover { background-color: var(--gold-hover); }
+
+        .plan-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .plan-header input { background: transparent; border: none; color: var(--gold); font-size: 1.2rem; font-weight: bold; width: 70%; outline: none; }
+        .plan-header .edit-icon { cursor: pointer; color: var(--text-muted); }
+        .btn-add-plan { width: 100%; padding: 8px; background: transparent; border: 1px dashed var(--border); color: var(--text-muted); cursor: pointer; }
+        .btn-add-plan:hover { border-color: var(--gold); color: var(--gold); }
+
+        .pitch-container {
+            width: 100%; max-width: 420px; aspect-ratio: 68 / 105;
+            background: linear-gradient(180deg, #1b4d32 50%, #16422a 50%);
+            background-size: 100% 10%; border: 2px solid var(--pitch-lines); position: relative; border-radius: 3px;
+        }
+        .pitch-lines { position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; }
+        .center-line { position: absolute; top: 50%; width: 100%; height: 2px; background: var(--pitch-lines); }
+        .center-circle { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 25%; aspect-ratio: 1; border: 2px solid var(--pitch-lines); border-radius: 50%; }
+        .penalty-box-top { position: absolute; top: 0; left: 20%; width: 60%; height: 16%; border: 2px solid var(--pitch-lines); border-top: none; }
+        .penalty-box-bottom { position: absolute; bottom: 0; left: 20%; width: 60%; height: 16%; border: 2px solid var(--pitch-lines); border-bottom: none; }
+
+        .player-node {
+            position: absolute; width: 36px; height: 36px;
+            transform: translate(-50%, -50%); cursor: grab; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .player-node:active { cursor: grabbing; }
+        .node-box {
+            width: 36px; height: 36px; background-color: rgba(255,255,255,0.1); border: 2px solid var(--border);
+            border-radius: 4px; display: flex; justify-content: center; align-items: center;
+            font-weight: bold; font-size: 0.8em; color: var(--bg-dark); transition: 0.2s;
+        }
+        .player-node.selected .node-box { border-color: var(--gold); box-shadow: 0 0 10px var(--gold); }
+
+        .player-node.has-player .node-box { background-color: var(--text-main); border-color: var(--text-main); }
+
+        .node-name {
+            position: absolute; top: 40px; white-space: nowrap; font-size: 0.75em;
+            background: rgba(0,0,0,0.6); padding: 2px 6px; border-radius: 10px; color: white; display: none;
+        }
+        .player-node.has-player .node-name { display: block; }
+
+        .action-menu {
+            position: absolute;
+            top: 50%;
+            left: -40px;
+            transform: translateY(-50%);
+            display: none;
+            background: var(--text-main);
+            border-radius: 4px;
+            padding: 2px;
+            z-index: 100;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.4);
+        }
+        .player-node.show-actions .action-menu { display: flex; }
+        .action-btn {
+            cursor: pointer; display: flex; justify-content: center; align-items: center;
+            width: 26px; height: 26px; border-radius: 2px; font-size: 16px; font-weight: bold;
+            background: transparent;
+            color: var(--bg-dark); /* Icon màu đen/tối */
+            transition: 0.2s;
+        }
+        .action-btn:hover { background: rgba(0, 0, 0, 0.15); }
+
+        #general-search-panel { display: block; }
+        #position-task-panel { display: none; }
+        details { background-color: var(--bg-dark); padding: 10px; border-radius: 4px; border: 1px solid var(--border); margin-top: 10px;}
+        summary { cursor: pointer; font-weight: bold; color: var(--gold); outline: none; }
+
+        #inline-results-list::-webkit-scrollbar { width: 6px; }
+        #inline-results-list::-webkit-scrollbar-thumb { background-color: var(--border); border-radius: 4px; }
+    </style>
+</head>
+<body>
+<div id="rename-modal" class="modal-overlay">
+    <div class="modal-content">
+        <h3 style="margin-top: 0; border-bottom: none; font-size: 1.1rem; text-align: center;">Đổi Tên Đội Hình</h3>
+        <input type="text" id="rename-input" placeholder="Nhập tên mới...">
+        <div class="modal-actions">
+            <button class="btn-cancel" id="btn-cancel-rename">Hủy</button>
+            <button class="btn-save" id="btn-save-rename">Lưu Tên</button>
+        </div>
+    </div>
+</div>
+
+<div class="column col-left">
+    <div class="plan-header">
+        <select id="plan-select" style="background: transparent; border: none; color: var(--gold); font-size: 1.2rem; font-weight: bold; width: 80%; outline: none; appearance: none; cursor: pointer;">
+            <option value="0">Plan 1</option>
+        </select>
+        <span class="edit-icon" id="btn-rename-plan" title="Đổi tên Plan">✎</span>
+    </div>
+    <button class="btn-add-plan" id="btn-add-plan">➕ Thêm Plan mới</button>
+
+    <div style="margin-top: 25px;">
+        <h3>Thiết lập Lối chơi</h3>
+        <div class="form-group">
+            <label>Sơ đồ Đội hình</label>
+            <select id="formation-select">
+                <option value="4-3-3">4-3-3</option>
+                <option value="4-2-3-1">4-2-3-1</option>
+                <option value="4-4-2">4-4-2</option>
+                <option value="3-5-2">3-5-2</option>
+                <option value="5-3-2">5-3-2</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Chiến thuật</label>
+            <select>
+                <option>Quick Counter</option>
+                <option>Possession Game</option>
+                <option>Out Wide</option>
+                <option>Highpressing</option>
+                <option>Long ball</option>
+            </select>
+        </div>
+    </div>
+</div>
+
+<div class="column col-center">
+    <div class="pitch-container" id="tactical-pitch">
+        <div class="pitch-lines">
+            <div class="center-line"></div>
+            <div class="center-circle"></div>
+            <div class="penalty-box-top"></div>
+            <div class="penalty-box-bottom"></div>
+        </div>
+        <div class="player-node" id="node-0"><div class="node-box"></div><div class="node-name">Tên Cầu Thủ</div><div class="action-menu"><div class="action-btn btn-info" title="Chi tiết">☰</div></div></div>
+        <div class="player-node" id="node-1"><div class="node-box"></div><div class="node-name">Tên Cầu Thủ</div><div class="action-menu"><div class="action-btn btn-info" title="Chi tiết">☰</div></div></div>
+        <div class="player-node" id="node-2"><div class="node-box"></div><div class="node-name">Tên Cầu Thủ</div><div class="action-menu"><div class="action-btn btn-info" title="Chi tiết">☰</div></div></div>
+        <div class="player-node" id="node-3"><div class="node-box"></div><div class="node-name">Tên Cầu Thủ</div><div class="action-menu"><div class="action-btn btn-info" title="Chi tiết">☰</div></div></div>
+        <div class="player-node" id="node-4"><div class="node-box"></div><div class="node-name">Tên Cầu Thủ</div><div class="action-menu"><div class="action-btn btn-info" title="Chi tiết">☰</div></div></div>
+        <div class="player-node" id="node-5"><div class="node-box"></div><div class="node-name">Tên Cầu Thủ</div><div class="action-menu"><div class="action-btn btn-info" title="Chi tiết">☰</div></div></div>
+        <div class="player-node" id="node-6"><div class="node-box"></div><div class="node-name">Tên Cầu Thủ</div><div class="action-menu"><div class="action-btn btn-info" title="Chi tiết">☰</div></div></div>
+        <div class="player-node" id="node-7"><div class="node-box"></div><div class="node-name">Tên Cầu Thủ</div><div class="action-menu"><div class="action-btn btn-info" title="Chi tiết">☰</div></div></div>
+        <div class="player-node" id="node-8"><div class="node-box"></div><div class="node-name">Tên Cầu Thủ</div><div class="action-menu"><div class="action-btn btn-info" title="Chi tiết">☰</div></div></div>
+        <div class="player-node" id="node-9"><div class="node-box"></div><div class="node-name">Tên Cầu Thủ</div><div class="action-menu"><div class="action-btn btn-info" title="Chi tiết">☰</div></div></div>
+        <div class="player-node" id="node-10"><div class="node-box"></div><div class="node-name">Tên Cầu Thủ</div><div class="action-menu"><div class="action-btn btn-info" title="Chi tiết">☰</div></div></div>
+    </div>
+</div>
+
+<div class="column col-right">
+
+    <div id="general-search-panel">
+        <h2>Tìm kiếm Tổng hợp</h2>
+        <div class="form-group">
+            <label>Tên cầu thủ</label>
+            <input type="text" id="gen-name" placeholder="Nhập tên...">
+        </div>
+        <div class="row-group">
+            <div class="form-group" style="width: 50%;">
+                <label>Từ Tuổi</label>
+                <input type="number" id="gen-minAge" placeholder="Từ tuổi">
+            </div>
+            <div class="form-group" style="width: 50%;">
+                <label>Đến Tuổi</label>
+                <input type="number" id="gen-maxAge" placeholder="Đến tuổi">
+            </div>
+        </div>
+        <div class="form-group">
+            <label>Vị trí</label>
+            <select id="gen-pos">
+                <option value="">Tất cả</option>
+                <option>GK</option><option>CB</option><option>LB</option><option>RB</option>
+                <option>LWB</option><option>RWB</option><option>CDM</option><option>CM</option>
+                <option>CAM</option><option>LM</option><option>RM</option><option>LW</option>
+                <option>RW</option><option>CF</option><option>ST</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Câu lạc bộ</label>
+            <select id="search-club" name="clubName">
+                <option value="">Tất cả</option>
+                <option th:each="club : ${clubs}" th:value="${club}" th:text="${club}"></option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Giải đấu</label>
+            <select id="search-league" name="leagueName">
+                <option value="">Tất cả</option>
+                <option th:each="league : ${leagues}" th:value="${league}" th:text="${league}"></option>
+            </select>
+        </div>
+        <button class="btn-primary" id="btn-general-search" style="margin-top: 10px;">🔍 Tìm Kiếm</button>
+    </div>
+
+    <div id="position-task-panel">
+        <h2 id="pos-title">Thiết lập Vị trí</h2>
+
+        <div class="form-group">
+            <label>Vị trí thi đấu</label>
+            <select id="pos-select">
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Vai trò / Lối chơi</label>
+            <select id="role-select">
+            </select>
+        </div>
+        <div class="row-group" style="display: flex; gap: 15px;">
+            <div class="form-group" style="flex: 1;">
+                <label>Xu hướng Công</label>
+                <select id="attWorkRate">
+                    <option value="">Bất kỳ</option>
+                    <option value="3">High</option>
+                    <option value="2">Medium</option>
+                    <option value="1">Low</option>
+                </select>
+            </div>
+            <div class="form-group" style="flex: 1;">
+                <label>Xu hướng Thủ</label>
+                <select id="defWorkRate">
+                    <option value="">Bất kỳ</option>
+                    <option value="3">High</option>
+                    <option value="2">Medium</option>
+                    <option value="1">Low</option>
+                </select>
+            </div>
+        </div>
+
+        <details>
+            <summary>Cài đặt Nâng cao (Tùy chọn)</summary>
+            <div style="margin-top: 10px;">
+                <div class="form-group">
+                    <label>Chân thuận</label>
+                    <select id="adv-foot">
+                        <option value="">Bất kỳ</option>
+                        <option value="Right">Phải</option>
+                        <option value="Left">Trái</option>
+                    </select>
+                </div>
+
+                <div class="row-group" style="display: flex; gap: 10px;">
+                    <div class="form-group" style="flex: 1;">
+                        <label>Từ Tuổi</label>
+                        <input type="number" id="minAge" placeholder="VD: 18">
+                    </div>
+                    <div class="form-group" style="flex: 1;">
+                        <label>Đến Tuổi</label>
+                        <input type="number" id="maxAge" placeholder="VD: 25">
+                    </div>
+                    <div class="form-group" style="flex: 1;">
+                        <label>Cao (cm)</label>
+                        <input type="number" id="adv-height">
+                    </div>
+                    <div class="form-group" style="flex: 1;">
+                        <label>Nặng (kg)</label>
+                        <input type="number" id="adv-weight">
+                    </div>
+                </div>
+            </div>
+        </details>
+
+        <button class="btn-primary" id="btn-scout-role" style="margin-top: 15px;">Lọc cầu thủ tương đồng</button>
+        <button class="btn-primary" id="btn-back-general" style="margin-top: 10px; background: transparent; border: 1px solid var(--border); color: var(--text-main);">🔙 Hủy / Quay lại</button>
+    </div>
+
+    <div id="inline-results-container" style="display: none; margin-top: 20px; border-top: 1px solid var(--border); padding-top: 15px; flex-grow: 1; flex-direction: column;">
+        <h3 style="margin-top:0; font-size: 1rem; border-bottom: none;">Kết quả Scout: <span id="res-count" style="color: #2ecc71;">0</span></h3>
+        <p style="font-size: 0.75em; color: var(--text-muted); margin-top: -5px;">💡 Kéo ô vuông thả vào sân, hoặc ấn Chi tiết</p>
+        <div id="inline-results-list" style="flex-grow: 1; overflow-y: auto; padding-right: 5px;">
+        </div>
+    </div>
+
+</div>
+
+<script>
+    const roleMapping = {
+        'GK': ['Attacking Goalkeeper', 'Defensive Goalkeeper'],
+        'CB': ['Build up', 'Destroyer', 'Extra frontman'],
+        'LB': ['Defensive fullback', 'Attacking fullback', 'Fullback finisher'],
+        'RB': ['Defensive fullback', 'Attacking fullback', 'Fullback finisher'],
+        'CDM': ['Anchor man', 'Box-to-box', 'Orchestrator', 'Hole player', 'Creative playmaker'],
+        'CM': ['Anchor man', 'Box-to-box', 'Orchestrator', 'Hole player', 'Creative playmaker'],
+        'CAM': ['Anchor man', 'Box-to-box', 'Orchestrator', 'Hole player', 'Creative playmaker'],
+        'LM': ['Hole player', 'Box-to-box', 'Cross specialist', 'Roaming flank'],
+        'RM': ['Hole player', 'Box-to-box', 'Cross specialist', 'Roaming flank'],
+        'LW': ['Prolific winger', 'Hole player', 'Roaming flank', 'Cross specialist'],
+        'RW': ['Prolific winger', 'Hole player', 'Roaming flank', 'Cross specialist'],
+        'CF': ['Goal poacher', 'Deep-lying forward', 'Target man'],
+        'ST': ['Goal poacher', 'Deep-lying forward', 'Target man']
+    };
+
+    const posSelect = document.getElementById('pos-select');
+    const roleSelect = document.getElementById('role-select');
+
+    for (const pos in roleMapping) {
+        let opt = document.createElement('option'); opt.value = pos; opt.textContent = pos;
+        posSelect.appendChild(opt);
+    }
+
+    posSelect.addEventListener('change', function() {
+        const selectedPos = this.value;
+        roleSelect.innerHTML = '';
+        roleMapping[selectedPos].forEach(role => {
+            let opt = document.createElement('option'); opt.value = role; opt.textContent = role;
+            roleSelect.appendChild(opt);
+        });
+        if (activeNode) {
+            activeNode.dataset.pos = selectedPos;
+            if(activeNode.classList.contains('has-player')) {
+                activeNode.querySelector('.node-box').textContent = selectedPos;
+            }
+        }
+    });
+    posSelect.dispatchEvent(new Event('change'));
+
+    const formations = {
+        "4-3-3": [
+            [92, 50, 'GK'], [75, 15, 'LB'], [80, 35, 'CB'], [80, 65, 'CB'], [75, 85, 'RB'],
+            [60, 50, 'CDM'], [45, 30, 'CM'], [45, 70, 'CM'],
+            [25, 20, 'LW'], [25, 80, 'RW'], [15, 50, 'CF']
+        ],
+        "4-2-3-1": [
+            [92, 50, 'GK'], [75, 15, 'LB'], [80, 35, 'CB'], [80, 65, 'CB'], [75, 85, 'RB'],
+            [60, 35, 'CDM'], [60, 65, 'CDM'],
+            [35, 20, 'LM'], [35, 50, 'CAM'], [35, 80, 'RM'], [15, 50, 'ST']
+        ],
+        "4-4-2": [
+            [92, 50, 'GK'], [75, 15, 'LB'], [80, 35, 'CB'], [80, 65, 'CB'], [75, 85, 'RB'],
+            [50, 15, 'LM'], [50, 35, 'CM'], [50, 65, 'CM'], [50, 85, 'RM'],
+            [20, 35, 'CF'], [20, 65, 'ST']
+        ],
+        "3-5-2": [
+            [92, 50, 'GK'], [80, 25, 'CB'], [80, 50, 'CB'], [80, 75, 'CB'],
+            [60, 35, 'CDM'], [60, 65, 'CDM'], [45, 15, 'LM'], [40, 50, 'CAM'], [45, 85, 'RM'],
+            [20, 35, 'CF'], [20, 65, 'ST']
+        ],
+        "5-3-2": [
+            [92, 50, 'GK'], [75, 10, 'LB'], [80, 30, 'CB'], [80, 50, 'CB'], [80, 70, 'CB'], [75, 90, 'RB'],
+            [50, 30, 'CM'], [50, 50, 'CM'], [50, 70, 'CM'],
+            [20, 35, 'CF'], [20, 65, 'ST']
+        ]
+    };
+
+    const nodes = [];
+    for(let i=0; i<11; i++) nodes.push(document.getElementById('node-'+i));
+
+    function applyFormation(formName) {
+        const coords = formations[formName];
+        nodes.forEach((node, idx) => {
+            node.style.top = coords[idx][0] + '%';
+            node.style.left = coords[idx][1] + '%';
+            node.dataset.pos = coords[idx][2];
+            if(node.classList.contains('has-player')) {
+                node.querySelector('.node-box').textContent = coords[idx][2];
+            }
+        });
+    }
+
+    document.getElementById('formation-select').addEventListener('change', function() {
+        applyFormation(this.value);
+        saveCurrentPlan();
+    });
+    applyFormation("4-3-3");
+
+    let activeNode = null;
+    const pitch = document.getElementById("tactical-pitch");
+    const panelGen = document.getElementById("general-search-panel");
+    const panelTask = document.getElementById("position-task-panel");
+    const resultContainer = document.getElementById("inline-results-container");
+
+    nodes.forEach(node => {
+        node.addEventListener('dblclick', function(e) {
+            e.stopPropagation();
+            if(!this.classList.contains('has-player')) {
+                this.classList.add('has-player');
+                this.querySelector('.node-box').textContent = this.dataset.pos;
+                this.querySelector('.node-name').textContent = "Cầu Thủ Test";
+                this.dataset.playerId = "123";
+            } else {
+                this.classList.remove('has-player');
+                this.classList.remove('show-actions');
+                this.querySelector('.node-box').textContent = "";
+                this.dataset.playerId = "";
+            }
+            saveCurrentPlan();
+        });
+    });
+
+    pitch.addEventListener("click", function(event) {
+    if (event.target.closest('.btn-info')) {
+        let targetNode = event.target.closest('.player-node');
+        let pName = targetNode.querySelector('.node-name').textContent; // Lấy Tên thay vì ID
+
+        if(pName && pName !== "" && pName !== "Cầu Thủ Test") {
+            // encodeURIComponent để tên có dấu cách (vd: Lionel Messi) không bị lỗi URL
+            window.open('/player?name=' + encodeURIComponent(pName), '_blank');
+        } else {
+            alert("Ô này chưa có cầu thủ hợp lệ!");
+        }
+        targetNode.classList.remove('show-actions');
+        return;
+    }
+
+        let targetNode = event.target.closest('.player-node');
+
+        nodes.forEach(n => {
+            n.classList.remove('selected');
+            n.classList.remove('show-actions');
+        });
+        resultContainer.style.display = "none";
+
+        if (targetNode) {
+            targetNode.classList.add('selected');
+            activeNode = targetNode;
+
+            // Hiện menu nếu ô có cầu thủ
+            if (targetNode.classList.contains('has-player')) {
+                targetNode.classList.add('show-actions');
+            }
+
+            posSelect.value = targetNode.dataset.pos;
+            posSelect.dispatchEvent(new Event('change'));
+
+            panelGen.style.display = "none";
+            panelTask.style.display = "block";
+        } else {
+            activeNode = null;
+            panelGen.style.display = "block";
+            panelTask.style.display = "none";
+        }
+    });
+
+    document.addEventListener("click", function(e) {
+        if(!e.target.closest('.player-node')) {
+            nodes.forEach(n => n.classList.remove('show-actions'));
+        }
+    });
+
+    document.getElementById('btn-back-general').addEventListener('click', () => {
+        nodes.forEach(n => n.classList.remove('selected'));
+        activeNode = null;
+        resultContainer.style.display = "none";
+        panelGen.style.display = "block";
+        panelTask.style.display = "none";
+    });
+
+    let isDragging = false;
+    let dragTarget = null;
+
+    pitch.addEventListener('mousedown', function(e) {
+        let target = e.target.closest('.player-node');
+        if(target) {
+            isDragging = true;
+            dragTarget = target;
+            dragTarget.style.cursor = 'grabbing';
+        }
+    });
+
+    document.addEventListener('mousemove', function(e) {
+        if (!isDragging || !dragTarget) return;
+        let rect = pitch.getBoundingClientRect();
+        let x = ((e.clientX - rect.left) / rect.width) * 100;
+        let y = ((e.clientY - rect.top) / rect.height) * 100;
+
+        if(x < 0) x = 0; if(x > 100) x = 100;
+        if(y < 0) y = 0; if(y > 100) y = 100;
+
+        dragTarget.style.left = x + '%';
+        dragTarget.style.top = y + '%';
+    });
+
+    document.addEventListener('mouseup', function() {
+        if(isDragging && dragTarget) {
+            dragTarget.style.cursor = 'grab';
+            isDragging = false;
+            dragTarget = null;
+        }
+    });
+
+    nodes.forEach(node => {
+        node.addEventListener('dragover', function(e) {
+            e.preventDefault();
+            this.style.transform = "translate(-50%, -50%) scale(1.2)";
+        });
+        node.addEventListener('dragleave', function(e) {
+            this.style.transform = "translate(-50%, -50%) scale(1)";
+        });
+        node.addEventListener('drop', function(e) {
+            e.preventDefault();
+            this.style.transform = "translate(-50%, -50%) scale(1)";
+            const pName = e.dataTransfer.getData("playerName");
+            const pId = e.dataTransfer.getData("playerId");
+            if (pName && !this.classList.contains('has-player')) {
+                this.classList.add('has-player');
+                this.querySelector('.node-box').textContent = this.dataset.pos;
+                this.querySelector('.node-name').textContent = pName;
+                this.dataset.playerId = pId;
+                saveCurrentPlan();
+            }
+        });
+    });
+
+    function renderInlineResults(players) {
+    resultContainer.style.display = "flex";
+    document.getElementById('res-count').textContent = players.length;
+    const listContainer = document.getElementById('inline-results-list');
+    listContainer.innerHTML = '';
+
+    if(players.length === 0) {
+        listContainer.innerHTML = '<div style="text-align:center; padding: 15px; color:var(--text-muted);">Không tìm thấy cầu thủ nào!</div>';
+        return;
+    }
+
+    players.forEach(p => {
+        const safeName = p.shortName.replace(/'/g, "\\'");
+        listContainer.innerHTML += `
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 8px; background-color: var(--panel-bg);">
+                <div style="display: flex; align-items: center; gap: 12px;">
+
+                    <div draggable="true" ondragstart="window.dragPlayer(event, '${safeName}', '${p.playerId}')"
+                        style="width: 38px; height: 38px; background-color: rgba(255, 255, 255, 0.05); border-radius: 50%; display: flex; justify-content: center; align-items: center; cursor: grab; border: 1px solid var(--border);"
+                        title="Kéo ô này thả vào sân">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="12" cy="7" r="4"></circle>
+                        </svg>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column;">
+                        <span style="font-weight: bold; font-size: 0.9em; color: white;">${p.shortName}</span>
+                        <span style="font-size: 0.75em; color: var(--text-muted);">${p.playerPositions} | ${p.age} tuổi | ${p.clubName}</span>
+                    </div>
+
+                </div>
+
+                <button onclick="window.open('/player?name=${encodeURIComponent(p.shortName)}', '_blank')"
+                        style="background: transparent; border: 1px solid var(--gold); color: var(--gold); padding: 5px 10px; border-radius: 4px; font-size: 0.8em; font-weight: bold; cursor: pointer; white-space: nowrap;">
+                    Chi Tiết ↗
+                </button>
+            </div>
+        `;
+    });
+}
+
+    window.dragPlayer = function(ev, playerName, playerId) {
+        ev.dataTransfer.setData("playerName", playerName);
+        ev.dataTransfer.setData("playerId", playerId);
+    };
+
+    const btnGenSearch = document.querySelector('#general-search-panel .btn-primary');
+    if(btnGenSearch) {
+        btnGenSearch.addEventListener('click', function() {
+            const name = document.querySelector('#general-search-panel input[type="text"]').value;
+            const pos = document.querySelector('#general-search-panel select').value;
+            const club = document.getElementById('search-club') ? document.getElementById('search-club').value : '';
+            const league = document.getElementById('search-league') ? document.getElementById('search-league').value : '';
+
+            const minAge = document.getElementById('gen-minAge').value;
+            const maxAge = document.getElementById('gen-maxAge').value;
+
+            let apiUrl = `/api/search?name=${encodeURIComponent(name)}&pos=${pos}&club=${club}&league=${league}`;
+            if(minAge) apiUrl += `&minAge=${minAge}`;
+            if(maxAge) apiUrl += `&maxAge=${maxAge}`;
+
+            fetch(apiUrl)
+                .then(response => response.json())
+                .then(players => renderInlineResults(players))
+                .catch(error => console.error('Lỗi khi gọi API:', error));
+        });
+    }
+
+    const btnScoutRole = document.getElementById('btn-scout-role');
+    if(btnScoutRole) {
+        btnScoutRole.addEventListener('click', function() {
+            const pos = document.getElementById('pos-select').value;
+            const role = document.getElementById('role-select').value;
+
+            const minAge = document.getElementById('minAge') ? document.getElementById('minAge').value : '';
+            const maxAge = document.getElementById('maxAge') ? document.getElementById('maxAge').value : '';
+            const height = document.getElementById('adv-height') ? document.getElementById('adv-height').value : '';
+            const attWorkRate = document.getElementById('attWorkRate') ? document.getElementById('attWorkRate').value : '';
+            const defWorkRate = document.getElementById('defWorkRate') ? document.getElementById('defWorkRate').value : '';
+            const footText = document.getElementById('adv-foot') ? document.getElementById('adv-foot').value : '';
+
+            let foot = '';
+            if (footText === 'Right' || footText === 'Phải') foot = 'Right';
+            else if (footText === 'Left' || footText === 'Trái') foot = 'Left';
+
+            let apiUrl = `/api/scout-role?pos=${pos}&role=${role}`;
+            if(minAge) apiUrl += `&minAge=${minAge}`;
+            if(maxAge) apiUrl += `&maxAge=${maxAge}`;
+            if(height) apiUrl += `&minHeight=${height}`;
+            if(foot) apiUrl += `&foot=${foot}`;
+            if(attWorkRate) apiUrl += `&attWorkRate=${attWorkRate}`;
+            if(defWorkRate) apiUrl += `&defWorkRate=${defWorkRate}`;
+
+            fetch(apiUrl)
+                .then(response => response.json())
+                .then(players => renderInlineResults(players))
+                .catch(error => {
+                    console.error('Lỗi API:', error);
+                    alert("Có lỗi kết nối đến Server! Hãy kiểm tra Console.");
+                });
+        });
+    }
+
+    let plans = [
+        { name: "Plan 1", formation: "4-3-3", players: {} }
+    ];
+    let currentPlanIndex = 0;
+
+    const planSelect = document.getElementById('plan-select');
+    const btnRenamePlan = document.getElementById('btn-rename-plan');
+    const btnAddPlan = document.getElementById('btn-add-plan');
+
+    function saveCurrentPlan() {
+        let currentPlan = plans[currentPlanIndex];
+        currentPlan.formation = document.getElementById('formation-select').value;
+
+        currentPlan.players = {};
+        nodes.forEach(node => {
+            if (node.classList.contains('has-player')) {
+                currentPlan.players[node.id] = {
+                    name: node.querySelector('.node-name').textContent,
+                    pid: node.dataset.playerId,
+                    pos: node.dataset.pos
+                };
+            }
+        });
+        localStorage.setItem('masterLeaguePlans', JSON.stringify(plans));
+    }
+    function loadPlan(index) {
+        currentPlanIndex = index;
+        let plan = plans[index];
+
+        document.getElementById('formation-select').value = plan.formation;
+        applyFormation(plan.formation);
+
+        nodes.forEach(node => {
+            node.classList.remove('has-player', 'show-actions');
+            node.removeAttribute('draggable');
+            node.querySelector('.node-name').textContent = "";
+            node.dataset.playerId = "";
+            node.querySelector('.node-box').textContent = node.dataset.pos;
+        });
+
+        for (const [nodeId, playerData] of Object.entries(plan.players)) {
+            let node = document.getElementById(nodeId);
+            if (node) {
+                node.classList.add('has-player');
+                node.setAttribute('draggable', 'true');
+                node.querySelector('.node-name').textContent = playerData.name;
+                node.dataset.playerId = playerData.pid;
+                node.querySelector('.node-box').textContent = playerData.pos;
+            }
+        }
+    }
+
+    function updatePlanSelect() {
+        planSelect.innerHTML = '';
+        plans.forEach((p, index) => {
+            let opt = document.createElement('option');
+            opt.value = index;
+            opt.textContent = p.name;
+            planSelect.appendChild(opt);
+        });
+        planSelect.value = currentPlanIndex;
+    }
+
+    planSelect.addEventListener('change', function() {
+        saveCurrentPlan();
+        loadPlan(parseInt(this.value));
+    });
+
+    btnAddPlan.addEventListener('click', function() {
+        saveCurrentPlan();
+        let newPlan = {
+            name: "Plan " + (plans.length + 1),
+            formation: "4-3-3",
+            players: {}
+        };
+        plans.push(newPlan);
+
+        currentPlanIndex = plans.length - 1;
+        updatePlanSelect();
+        loadPlan(currentPlanIndex);
+    });
+
+    const renameModal = document.getElementById('rename-modal');
+    const renameInput = document.getElementById('rename-input');
+    const btnCancelRename = document.getElementById('btn-cancel-rename');
+    const btnSaveRename = document.getElementById('btn-save-rename');
+
+    btnRenamePlan.addEventListener('click', function() {
+        renameInput.value = plans[currentPlanIndex].name;
+        renameModal.style.display = 'flex';
+        renameInput.focus();
+    });
+
+    btnCancelRename.addEventListener('click', function() {
+        renameModal.style.display = 'none';
+    });
+
+    btnSaveRename.addEventListener('click', function() {
+        let newName = renameInput.value.trim();
+        if (newName !== "") {
+            plans[currentPlanIndex].name = newName;
+            updatePlanSelect();
+            saveCurrentPlan();
+        }
+        renameModal.style.display = 'none';
+    });
+
+    renameInput.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            btnSaveRename.click();
+        }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+        const savedData = localStorage.getItem('masterLeaguePlans');
+        if(savedData) {
+            plans = JSON.parse(savedData);
+        }
+        updatePlanSelect();
+        loadPlan(0);
+    });
+function filterPlayers() {
+    const attWorkRate = document.getElementById('attWorkRate').value;
+    const defWorkRate = document.getElementById('defWorkRate').value;
+    const minAge = document.getElementById('minAge').value;
+    const maxAge = document.getElementById('maxAge').value;
+
+    let url = `/api/players/filter?`;
+
+    if (attWorkRate) url += `attWorkRate=${encodeURIComponent(attWorkRate)}&`;
+    if (defWorkRate) url += `defWorkRate=${encodeURIComponent(defWorkRate)}&`;
+    if (minAge) url += `minAge=${minAge}&`;
+    if (maxAge) url += `maxAge=${maxAge}&`;
+
+    fetch(url)
+        .then(response => response.json())
+        .then(data => {
+        })
+        .catch(err => console.error("Lỗi lọc dữ liệu:", err));
+}
+
+</script>
+</body>
+</html>
